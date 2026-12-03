@@ -449,6 +449,22 @@ function updateAssessmentSubmitState(selectedCount = document.querySelectorAll('
     if (btn2) btn2.disabled = disabled;
 }
 
+// Batas karakter feedback ada di atribut maxlength textarea (index.html).
+// Angkanya diukur agar teks muat di kotak halaman Feedback rapor tanpa terpotong.
+function updateCharCounter(textarea) {
+    const counter = document.querySelector(`.char-counter[data-for="${textarea.id}"]`);
+    if (!counter) return;
+    const max = textarea.maxLength;
+    const len = textarea.value.length;
+    counter.textContent = `${len}/${max}`;
+    counter.classList.toggle('over', len > max);
+}
+
+function updateAllCharCounters() {
+    ['assessment-appreciation', 'assessment-suggestions', 'assessment-message']
+        .forEach(id => updateCharCounter(document.getElementById(id)));
+}
+
 function resetAssessmentForm() {
     document.querySelectorAll('.rating-btn.selected').forEach(b => b.classList.remove('selected'));
     const liveEl = document.getElementById('total-score-live');
@@ -456,6 +472,7 @@ function resetAssessmentForm() {
     document.getElementById('assessment-appreciation').value = '';
     document.getElementById('assessment-suggestions').value = '';
     document.getElementById('assessment-message').value = '';
+    updateAllCharCounters();
     updateAssessmentSubmitState(0);
 }
 
@@ -491,6 +508,7 @@ async function loadAssessmentForm() {
         document.getElementById('assessment-appreciation').value = assessment.appreciation || '';
         document.getElementById('assessment-suggestions').value = assessment.suggestions || '';
         document.getElementById('assessment-message').value = assessment.personal_message || '';
+        updateAllCharCounters();
 
         calcTotalScore();
     } catch (err) {
@@ -510,6 +528,17 @@ async function submitAssessment() {
     }
 
     const ratings = Array.from(selectedBtns).map(b => parseInt(b.textContent));
+
+    // maxlength tidak membatasi isian lama yang dimuat dari database,
+    // jadi cek ulang di sini supaya teks kepanjangan tidak tersimpan lagi.
+    const tooLong = ['assessment-appreciation', 'assessment-suggestions', 'assessment-message']
+        .map(id => document.getElementById(id))
+        .find(t => t.value.length > t.maxLength);
+    if (tooLong) {
+        alert(`Teks feedback terlalu panjang (${tooLong.value.length}/${tooLong.maxLength} karakter). Persingkat dulu agar tidak terpotong di rapor.`);
+        tooLong.focus();
+        return;
+    }
 
     const notes = {
         appreciation: document.getElementById('assessment-appreciation').value,
@@ -956,6 +985,47 @@ function getReportPeriod() {
 // only the most recent call is allowed to render).
 let reportRequestToken = 0;
 
+const INDICATOR_NAMES = [
+    'Responsiveness', 'Initiative', 'Openness', 'Collaboration',
+    'Contribution', 'Task Completion', 'Innovation', 'Impact',
+    'Supportive Comm.', 'Teamwork', 'Harmony', 'Aspirations',
+    'Timeliness', 'Quality', 'Discipline', 'Comm. Effectiveness'
+];
+const INDICATOR_KEYS = [
+    'p1_1', 'p1_2', 'p1_3', 'p1_4', 'p2_1', 'p2_2', 'p2_3', 'p2_4',
+    'p3_1', 'p3_2', 'p3_3', 'p3_4', 'p4_1', 'p4_2', 'p4_3', 'p4_4'
+];
+
+// Kartu "Kekuatan Utama" & "Fokus Pengembangan" di kolom kanan halaman
+// Performance: 3 indikator skor tertinggi dan 3 terendah (skala 1–4).
+function renderIndicatorHighlights(assessment) {
+    const items = INDICATOR_KEYS.map((k, i) => ({ name: INDICATOR_NAMES[i], value: Number(assessment[k]) || 0 }));
+    const top = [...items].sort((a, b) => b.value - a.value).slice(0, 3);
+    const low = [...items].sort((a, b) => a.value - b.value).slice(0, 3);
+    const allEqual = items.every(it => it.value === items[0].value);
+
+    const row = (it, color) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0;">
+            <div style="display:flex; align-items:center; gap:8px; font-size:11px; color:#4A5C7A; font-weight:600;">
+                <span style="width:6px; height:6px; border-radius:50%; background:${color}; flex-shrink:0;"></span>${it.name}
+            </div>
+            <div style="font-size:12px; color:#1a3a5c; font-weight:800;">${it.value}<span style="font-size:9px; color:var(--text-muted); font-weight:600;">/4</span></div>
+        </div>`;
+
+    const card = (title, body) => `
+        <div style="padding:16px; border-radius:12px; border:1px solid #e0e7ee; box-shadow:0 4px 12px rgba(0,0,0,0.04); background:white;">
+            <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#1a3a5c; font-weight:800; margin-bottom:8px;">${title}</div>
+            ${body}
+        </div>`;
+
+    const focusBody = allEqual
+        ? `<div style="font-size:11px; color:#4A5C7A; line-height:1.5;">Semua indikator seimbang. Pertahankan konsistensi ini.</div>`
+        : low.map(it => row(it, '#eab308')).join('');
+
+    return card('Kekuatan Utama', top.map(it => row(it, '#22c55e')).join(''))
+        + card('Fokus Pengembangan', focusBody);
+}
+
 async function updateReportPerformance(memberId, member, posText, deptFullname) {
     const perfInfo = document.getElementById('perf-info-section');
     if (!perfInfo) return;
@@ -988,14 +1058,21 @@ async function updateReportPerformance(memberId, member, posText, deptFullname) 
     if (closeScoreEl) closeScoreEl.textContent = '-';
     if (closeBandEl) closeBandEl.textContent = '-';
     if (closeRankEl) closeRankEl.textContent = '-';
+    const closeDeptRankEl = document.getElementById('close-dept-rank');
+    if (closeDeptRankEl) closeDeptRankEl.textContent = '-';
 
     try {
-        const [res, rankRes] = await Promise.all([
+        const [res, rankRes, periodMembersRes] = await Promise.all([
             authFetch(`${API_URL}/assessments/${memberId}?period=${period}`),
-            authFetch(`${API_URL}/rankings?period=${period}`)
+            authFetch(`${API_URL}/rankings?period=${period}`),
+            // Skor anggota untuk periode rapor (bukan periode global) — dipakai
+            // untuk rank & rata-rata departemen. Akun DEPT tetap dapat seluruh
+            // anggota departemennya sendiri, jadi rank departemen tetap benar.
+            authFetch(`${API_URL}/members?period=${period}`)
         ]);
         const assessment = res.ok ? await res.json() : null;
         const rankings = rankRes.ok ? await rankRes.json() : [];
+        const periodMembers = periodMembersRes.ok ? await periodMembersRes.json() : MEMBERS_DATA;
 
         if (requestId !== reportRequestToken) return; // superseded by a newer request
 
@@ -1021,8 +1098,17 @@ async function updateReportPerformance(memberId, member, posText, deptFullname) 
         }
         const cabinetTotal = rankings.length;
 
-        const deptMembers = MEMBERS_DATA.filter(m => m.dept_name === member.dept_name);
+        const deptMembers = periodMembers.filter(m => m.dept_name === member.dept_name);
         const scoredDeptMembers = deptMembers.filter(m => m.score !== null && m.score !== undefined).sort((a, b) => parseFloat(b.score) - parseFloat(a.score));
+
+        // Dept Rank — urutan di antara anggota departemen yang sudah dinilai
+        // pada periode ini (dasar pemilihan Best Staff per departemen).
+        let deptRank = '-';
+        if (assessment) {
+            const idx = scoredDeptMembers.findIndex(m => String(m.id) === String(member.id));
+            deptRank = idx >= 0 ? idx + 1 : '-';
+        }
+        const deptTotal = scoredDeptMembers.length;
 
         let deptAvg = '-';
         if (scoredDeptMembers.length > 0) {
@@ -1041,6 +1127,8 @@ async function updateReportPerformance(memberId, member, posText, deptFullname) 
             if (closeScore) closeScore.textContent = '-';
             if (closeBand) closeBand.textContent = '-';
             if (closeRank) closeRank.textContent = '-';
+            const closeDeptRank = document.getElementById('close-dept-rank');
+            if (closeDeptRank) closeDeptRank.textContent = '-';
             if (window.perfRadarChartInstance) {
                 window.perfRadarChartInstance.destroy();
                 window.perfRadarChartInstance = null;
@@ -1153,11 +1241,17 @@ async function updateReportPerformance(memberId, member, posText, deptFullname) 
                                 <div style="font-size:11px; color:var(--text-muted); font-weight:500;">Cabinet Ranking</div>
                                 <div style="color:#1a3a5c; font-weight:800; font-size:13px;">#${cabinetRank} <span style="font-size:9px;color:var(--text-muted);font-weight:600;">/${cabinetTotal}</span></div>
                             </div>
+                            <div style="padding:8px 0; border-bottom:1px solid #e0e7ee; display:flex; justify-content:space-between; align-items:center;">
+                                <div style="font-size:11px; color:var(--text-muted); font-weight:500;">Dept. Ranking</div>
+                                <div style="color:#1a3a5c; font-weight:800; font-size:13px;">#${deptRank} <span style="font-size:9px;color:var(--text-muted);font-weight:600;">/${deptTotal}</span></div>
+                            </div>
                             <div style="padding-top:10px; display:flex; justify-content:space-between; align-items:center;">
                                 <div style="font-size:11px; color:var(--text-muted); font-weight:500;">Dept. Avg</div>
                                 <div style="font-size:12px; color:#1a3a5c; font-weight:700;">${deptAvg}</div>
                             </div>
                         </div>
+
+                        ${renderIndicatorHighlights(assessment)}
                     </div>
                 </div>
 
@@ -1245,6 +1339,8 @@ async function updateReportPerformance(memberId, member, posText, deptFullname) 
         if (closeRank) {
             closeRank.innerHTML = assessment ? `#${cabinetRank}` : `-`;
         }
+        const closeDeptRank = document.getElementById('close-dept-rank');
+        if (closeDeptRank) closeDeptRank.textContent = assessment ? `#${deptRank}` : '-';
 
     } catch (err) {
         if (requestId === reportRequestToken) {
@@ -1271,6 +1367,12 @@ async function downloadPDF() {
     const rpPages = document.querySelectorAll('.rp-page');
     const container = document.querySelector('.rp-wrapper');
 
+    // Selama PDF dibuat, preview dipaku selebar 860px (lebar render PDF, lihat
+    // .html2pdf__container di styles.css) supaya grafik radar diukur untuk
+    // layout yang sama dengan PDF, bukan selebar layar saat tombol ditekan.
+    const originalContainerWidth = container.style.width;
+    container.style.width = '860px';
+
     // Simpan styling UI original untuk direvert
     const originalStyles = [];
 
@@ -1290,6 +1392,17 @@ async function downloadPDF() {
         p.style.boxShadow = 'none';
         p.style.marginBottom = '0';
     });
+
+    // Radar chart yang dibuat saat halaman Performance masih tersembunyi
+    // berukuran 0x0 dan membuat html2canvas gagal. Ukur ulang setelah semua
+    // halaman tampil, tanpa animasi supaya langsung tergambar penuh.
+    if (window.perfRadarChartInstance) {
+        // stop() dulu: selama animasi berjalan, Chart.js menunda resize ke frame berikutnya
+        window.perfRadarChartInstance.stop();
+        window.perfRadarChartInstance.resize();
+        window.perfRadarChartInstance.update('none');
+        window.perfRadarChartInstance.draw(); // gambar sekarang, jangan tunggu frame animasi
+    }
 
     const opt = {
         margin: 0,
@@ -1315,4 +1428,5 @@ async function downloadPDF() {
         p.style.boxShadow = originalStyles[idx].boxShadow;
         p.style.marginBottom = originalStyles[idx].marginBottom;
     });
+    container.style.width = originalContainerWidth;
 }

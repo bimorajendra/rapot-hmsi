@@ -1311,3 +1311,70 @@ body {
     justify-content: center;
     padding: 10px 14px;
 }
+
+/* Penghitung karakter feedback di form Assessment */
+.char-counter {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: right;
+}
+
+.char-counter.over {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+/* Generate PDF: html2pdf merender salinan rapor di wadah selebar kertas (794px),
+   sehingga layout ber-ukuran px jadi sempit (nama turun 3 baris, kolom meluber).
+   Paksa lebar 860px = lebar maksimal preview; html2pdf lalu mengecilkan
+   gambarnya pas ke lebar A4, jadi PDF sama persis dengan preview. */
+.html2pdf__container {
+    width: 860px !important;
+}
+
+/* Tinggi pas 860 x 1.414 = 1216px; dari aspect-ratio hasilnya 1216.07px dan
+   sisa pecahannya memunculkan halaman ke-7 kosong di PDF. */
+.html2pdf__container .rp-page {
+    height: 1216px;
+}
+
+/* Halaman Penutup: kotak skor 4 kolom (Final Score, Band, Cabinet & Dept. Rank) */
+.closing-stats {
+    position: absolute;
+    top: 55.9%;
+    left: 13%;
+    width: 74%;
+    height: 12.8%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+}
+
+.closing-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.closing-stat-value {
+    height: 7.4cqw;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: 4.2cqw;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #ffffff;
+}
+
+.closing-stat-label {
+    margin-top: 0.6cqw;
+    font-family: "Reddit Sans", sans-serif;
+    font-size: 2.15cqw;
+    font-weight: 300;
+    color: #ffffff;
+    white-space: nowrap;
+}

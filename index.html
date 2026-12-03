@@ -780,6 +780,8 @@
                     >
                     <textarea
                       id="assessment-appreciation"
+                      maxlength="250"
+                      oninput="updateCharCounter(this)"
                       placeholder="Tuliskan apresiasi untuk anggota ini..."
                       rows="4"
                       style="
@@ -794,6 +796,7 @@
                         font-family: inherit;
                       "
                     ></textarea>
+                    <div class="char-counter" data-for="assessment-appreciation">0/250</div>
                   </div>
                   <div>
                     <label
@@ -808,6 +811,8 @@
                     >
                     <textarea
                       id="assessment-suggestions"
+                      maxlength="250"
+                      oninput="updateCharCounter(this)"
                       placeholder="Saran pengembangan untuk ke depannya..."
                       rows="4"
                       style="
@@ -822,6 +827,7 @@
                         font-family: inherit;
                       "
                     ></textarea>
+                    <div class="char-counter" data-for="assessment-suggestions">0/250</div>
                   </div>
                   <div style="grid-column: 1/-1">
                     <label
@@ -836,6 +842,8 @@
                     >
                     <textarea
                       id="assessment-message"
+                      maxlength="400"
+                      oninput="updateCharCounter(this)"
                       placeholder="Pesan pribadi dari Kawadep..."
                       rows="3"
                       style="
@@ -850,6 +858,7 @@
                         font-family: inherit;
                       "
                     ></textarea>
+                    <div class="char-counter" data-for="assessment-message">0/400</div>
                   </div>
                 </div>
                 <div
@@ -973,7 +982,12 @@
               <div
                 class="rp-page"
                 id="rp-2"
-                style="display: none; position: relative; overflow: hidden"
+                style="
+                  display: none;
+                  position: relative;
+                  overflow: hidden;
+                  container-type: inline-size;
+                "
               >
                 <div class="cover-image-wrapper">
                   <img
@@ -981,6 +995,37 @@
                     alt="Pesan KAHIMA"
                     class="cover-image"
                   />
+                </div>
+                <!-- Teks pesan di gambar ditimpa agar mudah diganti tanpa edit desain -->
+                <div
+                  id="kahima-message"
+                  style="
+                    position: absolute;
+                    top: 30.4%;
+                    left: 10%;
+                    width: 81.5%;
+                    height: 32.5%;
+                    z-index: 2;
+                    padding: 0.5% 2.2% 0 2.4%;
+                    box-sizing: border-box;
+                    background: #ffffff;
+                    font-family: &quot;Reddit Sans&quot;, sans-serif;
+                    font-size: 2.95cqw;
+                    line-height: 1.19;
+                    color: #1e1e2a;
+                    text-align: justify;
+                  "
+                >
+                  Satu periode penuh di Kabinet Pilar Aksi akhirnya tuntas kita
+                  jalani bersama. Rapor ini bukan sekadar rekap angka, melainkan
+                  catatan objektif atas tanggung jawab, kontribusi, dan proses
+                  bertumbuh yang sudah kamu bangun sepanjang kepengurusan. Terima
+                  kasih sudah meluangkan waktu, pikiran, dan energi di tengah
+                  padatnya agenda kuliah untuk terus menguatkan pilar dan
+                  menyatukan aksi nyata bagi HMSI hingga garis akhir. Apa yang
+                  baik silakan terus dibawa ke langkah berikutnya, dan apa yang
+                  masih kurang jadikan bahan belajar yang jujur. Bangga bisa
+                  berproses bersama kamu.
                 </div>
               </div>
 
@@ -1034,9 +1079,12 @@
                   overflow: hidden;
                   background: #ffffff;
                   padding: 0;
+                  container-type: inline-size;
                 "
               >
-                <!-- Feedback Section (Pesan dari Kawadep) -->
+                <!-- Feedback Section (Pesan dari Kawadep).
+                     Font kotak memakai cqw (ikut lebar halaman) supaya teks
+                     sepanjang batas maxlength di form Assessment selalu muat. -->
                 <div style="position: relative; width: 100%; height: 100%">
                   <img
                     src="Pesan dari Kawadep NEW.png"
@@ -1072,7 +1120,7 @@
                         height: auto;
                         padding: 14px 18px;
                         font-family: &quot;Reddit Sans&quot;, sans-serif;
-                        font-size: 18px;
+                        font-size: 2.36cqw;
                         color: #4a5c7a;
                         line-height: 1.6;
                         overflow: visible;
@@ -1096,7 +1144,7 @@
                         height: auto;
                         padding: 14px 18px;
                         font-family: &quot;Reddit Sans&quot;, sans-serif;
-                        font-size: 18px;
+                        font-size: 2.36cqw;
                         color: #4a5c7a;
                         line-height: 1.6;
                         overflow: visible;
@@ -1120,7 +1168,7 @@
                         height: auto;
                         padding: 14px 18px;
                         font-family: &quot;Reddit Sans&quot;, sans-serif;
-                        font-size: 18px;
+                        font-size: 2.36cqw;
                         color: #4a5c7a;
                         line-height: 1.6;
                         overflow: visible;
@@ -1146,6 +1194,7 @@
                   overflow: hidden;
                   background: #ffffff;
                   padding: 0;
+                  container-type: inline-size;
                 "
               >
                 <div style="position: relative; width: 100%; height: 100%">
@@ -1171,63 +1220,36 @@
                       height: 100%;
                     "
                   >
-                    <!-- Dynamic texts will be populated by JS -->
+                    <!-- Kotak skor 4 kolom. Isi kotak di gambar (label lama
+                         3 kolom) ditutup dengan warna dasarnya yang rata
+                         (#003CEC), lalu label & nilai digambar ulang di sini.
+                         Ukuran pakai cqw supaya ikut lebar halaman (dan PDF). -->
                     <div
                       style="
                         position: absolute;
-                        top: 58%;
-                        left: 8%;
-                        width: 84%;
-                        display: flex;
-                        align-items: center;
-                        justify-content: space-between;
+                        top: 57%;
+                        left: 14.5%;
+                        width: 71%;
+                        height: 10.5%;
+                        background: #003cec;
                       "
-                    >
-                      <div style="flex: 1; text-align: center">
-                        <div
-                          id="close-final-score"
-                          style="
-                            font-family:
-                              &quot;Plus Jakarta Sans&quot;, sans-serif;
-                            font-size: 46px;
-                            font-weight: 800;
-                            color: #fbce38;
-                            line-height: 1;
-                          "
-                        >
-                          -
-                        </div>
+                    ></div>
+                    <div class="closing-stats">
+                      <div class="closing-stat">
+                        <div id="close-final-score" class="closing-stat-value" style="color: #fbce38; font-size: 5.3cqw; font-weight: 800">-</div>
+                        <div class="closing-stat-label">Final Score</div>
                       </div>
-                      <div style="flex: 1; text-align: center">
-                        <div
-                          id="close-performance-band"
-                          style="
-                            font-family:
-                              &quot;Plus Jakarta Sans&quot;, sans-serif;
-                            font-size: 30px;
-                            font-weight: 800;
-                            color: #ffffff;
-                            line-height: 1.1;
-                            white-space: nowrap;
-                          "
-                        >
-                          -
-                        </div>
+                      <div class="closing-stat">
+                        <div id="close-performance-band" class="closing-stat-value" style="font-size: 2.9cqw; font-weight: 800">-</div>
+                        <div class="closing-stat-label">Performance Band</div>
                       </div>
-                      <div style="flex: 1; text-align: center">
-                        <div
-                          id="close-cabinet-rank"
-                          style="
-                            font-family:
-                              &quot;Plus Jakarta Sans&quot;, sans-serif;
-                            font-size: 36px;
-                            font-weight: 700;
-                            color: #ffffff;
-                            line-height: 1;
-                          "
-                        >
-                          -
-                        </div>
+                      <div class="closing-stat">
+                        <div id="close-cabinet-rank" class="closing-stat-value">-</div>
+                        <div class="closing-stat-label">Cabinet Rank</div>
+                      </div>
+                      <div class="closing-stat">
+                        <div id="close-dept-rank" class="closing-stat-value">-</div>
+                        <div class="closing-stat-label">Dept. Rank</div>
                       </div>
                     </div>
                   </div>
