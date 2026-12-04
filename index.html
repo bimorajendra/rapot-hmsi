@@ -150,7 +150,7 @@
           <select
             class="filter-select"
             id="global-period-select"
-            title="Periode aktif untuk Dashboard, Members &amp; Analytics"
+            title="Periode aktif untuk semua halaman"
           >
             <option value="MID_YEAR">Mid-Year 2026</option>
             <option value="END_YEAR">End-Year 2026</option>
@@ -171,13 +171,9 @@
             <i class="fas fa-download"></i> Export
           </button>
           <button
-            class="topbar-action btn-primary"
-            onclick="
-              showPage(
-                'report-preview',
-                document.querySelectorAll('.nav-item')[4],
-              )
-            "
+            class="topbar-action btn-primary js-pdf-btn"
+            onclick="generatePdfFromTopbar()"
+            title="Unduh PDF rapor anggota yang sedang dipilih"
           >
             <i class="fas fa-file-pdf"></i> Generate PDF
           </button>
@@ -903,7 +899,7 @@
                 <option value="MID_YEAR">Mid-Year 2026</option>
                 <option value="END_YEAR">End-Year 2026</option>
               </select>
-              <button class="topbar-action btn-primary" onclick="downloadPDF()">
+              <button class="topbar-action btn-primary js-pdf-btn" onclick="downloadPDF()">
                 <i class="fas fa-file-pdf"></i> Download PDF
               </button>
               <button

@@ -186,6 +186,13 @@ function showReportPage(idx, btn) {
     btn.classList.add('active');
 }
 
+// Standard competition ranking: equal scores share a rank and the next rank
+// skips ahead (two people tied at 17 → both #17, the next one is #19).
+function competitionRank(scores, score) {
+    const s = parseFloat(score);
+    return 1 + scores.filter(x => parseFloat(x) > s).length;
+}
+
 // ── RENDER: TOP PERFORMERS TABLE ─────────────────────────────
 function renderTopPerformers() {
     const tbody = document.getElementById('top-performers-table');
@@ -197,9 +204,12 @@ function renderTopPerformers() {
         return;
     }
 
-    tbody.innerHTML = sorted.map((m, i) => `
+    const allScores = withScore.map(m => m.score);
+    tbody.innerHTML = sorted.map((m, i) => {
+        const rank = competitionRank(allScores, m.score);
+        return `
         <tr>
-            <td><span class="rank-tag ${i < 3 ? 'rank-' + (i + 1) : 'rank-n'}">${i + 1}</span></td>
+            <td><span class="rank-tag ${rank <= 3 ? 'rank-' + rank : 'rank-n'}">${rank}</span></td>
             <td>
                 <div style="display:flex;align-items:center;gap:10px;">
                     <div class="member-avatar" style="background:${getAvatarColor(i)};color:white;">${getInitials(m.name)}</div>
@@ -210,7 +220,8 @@ function renderTopPerformers() {
             <td><b style="color:var(--text-primary)">${m.score}</b></td>
             <td><span class="badge ${getBandClass(m.band)}">${m.band}</span></td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
 }
 
 // ── RENDER: DEPARTMENT RANKINGS ──────────────────────────────
@@ -817,18 +828,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 async function initAppData() {
-    const globalPeriodSelect = document.getElementById('global-period-select');
-    if (globalPeriodSelect) {
-        globalPeriodSelect.value = CURRENT_PERIOD;
-        globalPeriodSelect.addEventListener('change', async () => {
-            CURRENT_PERIOD = globalPeriodSelect.value;
-            analyticsInit = false;
-            await refreshData();
-            if (document.getElementById('page-analytics').classList.contains('active')) {
-                updateAnalyticsCharts();
-            }
-        });
-    }
+    // Topbar, Assessment Input & Report Cards share one period: changing any
+    // of the three selects switches all of them (see setPeriod).
+    PERIOD_SELECT_IDS.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        sel.value = CURRENT_PERIOD;
+        sel.addEventListener('change', () => setPeriod(sel.value));
+    });
 
     await refreshData();
     setTimeout(initDashboardCharts, 100);
@@ -841,21 +848,29 @@ async function initAppData() {
     if (filterBatch) filterBatch.addEventListener('change', handleFilters);
     if (filterBand) filterBand.addEventListener('change', handleFilters);
 
-    // Assessment form: reset + prefill whenever member or period changes
+    // Assessment form: reset + prefill whenever member changes (period
+    // changes reload it via setPeriod)
     const assessmentMemberSelect = document.getElementById('assessment-member-select');
-    const assessmentPeriodSelect = document.getElementById('assessment-period-select');
     if (assessmentMemberSelect) assessmentMemberSelect.addEventListener('change', loadAssessmentForm);
-    if (assessmentPeriodSelect) assessmentPeriodSelect.addEventListener('change', loadAssessmentForm);
     updateAssessmentSubmitState(0);
+}
 
-    // Report card: re-render whenever period changes (member change already
-    // triggers updateReportCover via its own onchange in index.html)
-    const reportPeriodSelect = document.getElementById('report-period-select');
-    if (reportPeriodSelect) {
-        reportPeriodSelect.addEventListener('change', () => {
-            const memberSelect = document.getElementById('report-member-select');
-            updateReportCover(memberSelect ? memberSelect.value : '');
-        });
+const PERIOD_SELECT_IDS = ['global-period-select', 'assessment-period-select', 'report-period-select'];
+
+async function setPeriod(period) {
+    PERIOD_SELECT_IDS.forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel) sel.value = period;
+    });
+    if (period === CURRENT_PERIOD) return;
+    CURRENT_PERIOD = period;
+    analyticsInit = false;
+    // refreshData re-renders the report card (populateReportDropdown) with
+    // the new period, so only the assessment form needs reloading here.
+    await refreshData();
+    loadAssessmentForm();
+    if (document.getElementById('page-analytics').classList.contains('active')) {
+        updateAnalyticsCharts();
     }
 }
 
@@ -972,8 +987,11 @@ function updateReportCover(memberId) {
     if (deptEl) deptEl.textContent = `Departemen ${deptFullname}`;
 
     // Update performance page
-    updateReportPerformance(memberId, member, posText, deptFullname);
+    reportRenderPromise = updateReportPerformance(memberId, member, posText, deptFullname);
 }
+
+// Latest report render, so PDF export waits until the report is filled in.
+let reportRenderPromise = Promise.resolve();
 
 function getReportPeriod() {
     const sel = document.getElementById('report-period-select');
@@ -1093,8 +1111,8 @@ async function updateReportPerformance(memberId, member, posText, deptFullname) 
         // MEMBERS_DATA, so DEPT-role accounts see their true cabinet-wide rank.
         let cabinetRank = '-';
         if (assessment) {
-            const idx = rankings.findIndex(r => String(r.id) === String(member.id));
-            cabinetRank = idx >= 0 ? idx + 1 : '-';
+            const me = rankings.find(r => String(r.id) === String(member.id));
+            cabinetRank = me ? competitionRank(rankings.map(r => r.score), me.score) : '-';
         }
         const cabinetTotal = rankings.length;
 
@@ -1105,8 +1123,8 @@ async function updateReportPerformance(memberId, member, posText, deptFullname) 
         // pada periode ini (dasar pemilihan Best Staff per departemen).
         let deptRank = '-';
         if (assessment) {
-            const idx = scoredDeptMembers.findIndex(m => String(m.id) === String(member.id));
-            deptRank = idx >= 0 ? idx + 1 : '-';
+            const me = scoredDeptMembers.find(m => String(m.id) === String(member.id));
+            deptRank = me ? competitionRank(scoredDeptMembers.map(m => m.score), me.score) : '-';
         }
         const deptTotal = scoredDeptMembers.length;
 
@@ -1351,7 +1369,49 @@ async function updateReportPerformance(memberId, member, posText, deptFullname) 
 }
 
 // ═════════════ PDF GENERATION ═════════════
+// Topbar "Generate PDF": works from any page. Takes the member already picked
+// on Assessment Input / Report Cards, opens their report card and downloads
+// it. With no member picked, opens Report Cards and points at the dropdown.
+async function generatePdfFromTopbar() {
+    const reportSelect = document.getElementById('report-member-select');
+    const assessmentSelect = document.getElementById('assessment-member-select');
+    const onAssessment = document.getElementById('page-assessment').classList.contains('active');
+    const memberId = (onAssessment && assessmentSelect && assessmentSelect.value) || reportSelect.value;
+
+    showPage('report-preview', document.querySelectorAll('.nav-item')[4]);
+
+    if (!memberId) {
+        reportSelect.classList.remove('needs-attention');
+        void reportSelect.offsetWidth; // restart the highlight animation
+        reportSelect.classList.add('needs-attention');
+        reportSelect.addEventListener('change', () => reportSelect.classList.remove('needs-attention'), { once: true });
+        reportSelect.focus();
+        return;
+    }
+
+    if (reportSelect.value !== String(memberId)) {
+        reportSelect.value = memberId;
+        updateReportCover(memberId);
+    }
+    await downloadPDF();
+}
+
+let pdfGenerating = false;
+
+function setPdfButtonsBusy(busy) {
+    document.querySelectorAll('.js-pdf-btn').forEach(btn => {
+        if (busy) {
+            btn.dataset.label = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Membuat PDF...';
+        } else if (btn.dataset.label) {
+            btn.innerHTML = btn.dataset.label;
+        }
+        btn.disabled = busy;
+    });
+}
+
 async function downloadPDF() {
+    if (pdfGenerating) return;
     const memberSelect = document.getElementById('report-member-select');
     const selectedId = memberSelect.value;
 
@@ -1359,6 +1419,19 @@ async function downloadPDF() {
         alert("Pilih anggota dari dropdown terlebih dahulu.");
         return;
     }
+
+    pdfGenerating = true;
+    setPdfButtonsBusy(true);
+    try {
+        await reportRenderPromise; // report data still loading → wait for it
+        await renderPdf(selectedId);
+    } finally {
+        pdfGenerating = false;
+        setPdfButtonsBusy(false);
+    }
+}
+
+async function renderPdf(selectedId) {
 
     const member = MEMBERS_DATA.find(m => String(m.id) === selectedId);
     let fileName = `Rapot_${member.name.replace(/\s+/g, '_')}.pdf`;
